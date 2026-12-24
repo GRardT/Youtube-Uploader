@@ -1,3 +1,4 @@
+import time
 from datetime import datetime, timedelta
 import json
 from pathlib import Path
@@ -111,6 +112,13 @@ def test_get_upload_count_for_date_counts_only_matching_valid_dates(configured_s
     assert manager.get_upload_count_for_date(yesterday) == 1
 
 
+def wait_for_clock_tick():
+    """Wait for a new timestamp: the Windows clock can repeat for about 15 ms."""
+    started = datetime.now()
+    while datetime.now() <= started:
+        time.sleep(0.001)
+
+
 def test_observed_upload_window_uses_limit_and_success_boundaries(
     configured_state_files,
 ):
@@ -119,6 +127,7 @@ def test_observed_upload_window_uses_limit_and_success_boundaries(
     assert manager.get_upload_count_since_resume() is None
 
     manager.record_quota_hit(reason="uploadLimitExceeded")
+    wait_for_clock_tick()
     manager.record_completed_upload(None, "hash-1", "one.mp4", "video-1", None)
     manager.record_completed_upload(None, "hash-2", "two.mp4", "video-2", None)
 
@@ -135,6 +144,7 @@ def test_observed_upload_window_uses_limit_and_success_boundaries(
 
     manager.record_quota_hit(reason="dailyUploadLimitExceeded")
     manager.record_quota_hit(reason="dailyUploadLimitExceeded")
+    wait_for_clock_tick()
 
     assert manager.get_upload_count_since_resume() == 3
 
