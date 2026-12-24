@@ -1,5 +1,4 @@
 import json
-from pathlib import Path
 
 import pytest
 
@@ -45,6 +44,22 @@ def test_load_json_with_validation_returns_empty_on_schema_failure(tmp_path):
     assert loaded == {}
 
 
+def test_fail_closed_store_never_treats_unreadable_state_as_empty(
+    tmp_path, monkeypatch
+):
+    target = tmp_path / "safety.json"
+    target.write_text("{}", encoding="utf-8")
+    store = JsonStore(error_cls=RuntimeError)
+
+    def deny_read(*args, **kwargs):
+        raise PermissionError("denied")
+
+    monkeypatch.setattr("builtins.open", deny_read)
+
+    with pytest.raises(RuntimeError, match="will not be treated as empty"):
+        store.load_json_with_validation(str(target), fail_closed=True)
+
+
 @pytest.mark.parametrize(
     "store_cls,valid_payload,invalid_payload",
     [
@@ -55,12 +70,16 @@ def test_load_json_with_validation_returns_empty_on_schema_failure(tmp_path):
         ),
         (
             UploadStateStore,
-            {"/tmp/clip.mp4": {"state": "failed", "timestamp": "2026-01-01T00:00:00", "retry_count": 1}},
+            {"/tmp/clip.mp4": {"state": "uploaded_move_failed", "timestamp": "2026-01-01T00:00:00"}},
             {"/tmp/clip.mp4": {"state": "failed", "timestamp": "2026-01-01T00:00:00", "retry_count": "1"}},
         ),
         (
             QuotaStateStore,
-            {"last_quota_hit": "2026-01-01T00:00:00"},
+            {
+                "last_quota_hit": "2026-01-01T00:00:00",
+                "last_upload_limit_hit": "2026-01-01T00:00:00",
+                "upload_window_started_at": "2026-01-02T00:00:00",
+            },
             {"last_quota_hit": 123},
         ),
         (
@@ -70,8 +89,30 @@ def test_load_json_with_validation_returns_empty_on_schema_failure(tmp_path):
         ),
         (
             PreferencesStore,
-            {"privacy_setting": "private", "notify_quota_exceeded": True},
-            {"privacy_setting": "private", "notify_quota_exceeded": "true"},
+            {
+                "privacy_setting": "private",
+                "notify_quota_exceeded": True,
+                "discord_webhook_url": "https://discord.com/api/webhooks/test",
+                "playlist_folder_pairs": {"c:/videos/game": "Game Clips"},
+                "upload_queue": {
+                    "current_entry_id": "entry-1",
+                    "entries": [
+                        {
+                            "entry_id": "entry-1",
+                            "folder_path": "c:/videos/game",
+                            "playlist_title": "Game Clips",
+                            "playlist_id": "playlist-1",
+                            "privacy_status": "unlisted",
+                            "category": "Gaming",
+                            "enabled": True,
+                            "paused_reason": None,
+                            "last_status": "Empty",
+                            "last_checked_at": "2026-06-26T10:00:00",
+                        }
+                    ],
+                },
+            },
+            {"privacy_setting": "private", "discord_webhook_url": 123},
         ),
     ],
 )
@@ -80,3 +121,11 @@ def test_schema_validators_accept_valid_and_reject_invalid(store_cls, valid_payl
 
     assert store._validate_schema(valid_payload) is True
     assert store._validate_schema(invalid_payload) is False
+
+
+def test_preferences_schema_rejects_invalid_playlist_folder_pairs():
+    store = PreferencesStore(JsonStore())
+
+    assert store._validate_schema({"playlist_folder_pairs": []}) is False
+    assert store._validate_schema({"playlist_folder_pairs": {"c:/videos/game": 123}}) is False
+    assert store._validate_schema({"playlist_folder_pairs": {123: "Game Clips"}}) is False

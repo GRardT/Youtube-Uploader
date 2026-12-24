@@ -10,11 +10,20 @@
 # 4. Initialize GUI
 # 5. Run application
 #
-# This is the ONLY file that should be executed directly.
+# This is the main desktop-application entry point.
 # Run with: pythonw main.pyw (to hide console window)
 # =============================================================================
 
 import sys
+
+if __name__ == "__main__":
+    # Double-clicking main.pyw uses the newest installed Python; run with the
+    # project's .venv (pinned, tested dependencies) instead when it exists.
+    from utils.venv_launch import relaunch_in_project_venv
+
+    if relaunch_in_project_venv(__file__):
+        sys.exit(0)
+
 import traceback
 from tkinter import messagebox
 
@@ -60,6 +69,7 @@ class Application:
         self.state_manager = None
         self.upload_manager = None
         self.gui = None
+        self._partial_startup_cleanup_complete = False
         
     def _startup_log(self, message):
         """
@@ -120,6 +130,24 @@ class Application:
         # Install the handler
         sys.excepthook = global_exception_handler
         self._startup_log("Global exception handler installed")
+
+    def _cleanup_partial_startup_resources(self):
+        """Closes application-owned state when startup fails before GUI ownership."""
+        if self.gui is not None or self._partial_startup_cleanup_complete:
+            return
+
+        state_manager = self.state_manager
+        if state_manager is None:
+            return
+
+        self._partial_startup_cleanup_complete = True
+        try:
+            state_manager.close()
+        except Exception as error:
+            print(
+                f"[WARNING] Could not close state after startup failure: {error}",
+                file=sys.stderr,
+            )
     
     def _initialize_managers(self):
         """
@@ -279,6 +307,10 @@ class Application:
                 pass
             
             return 1
+
+        finally:
+            # A successfully constructed GUI owns normal worker-aware cleanup.
+            self._cleanup_partial_startup_resources()
 
 
 def main():

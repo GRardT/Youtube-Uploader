@@ -1,67 +1,71 @@
 # =============================================================================
-# YouTube Uploader v2.0 - Python Dependencies
+# YouTube Uploader v2.1 - Python Dependencies
 # =============================================================================
 # Install all dependencies with: pip install -r requirements.txt
 #
 # For development/testing, consider using a virtual environment:
-#   python -m venv venv
-#   venv\Scripts\activate    (Windows)
-#   pip install -r requirements.txt
+#   py -3.11 -m venv .venv
+#   .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 # =============================================================================
 
 # Google API Client Libraries
 # These handle OAuth authentication and YouTube API communication
-google-api-python-client==2.108.0
-google-auth-oauthlib==1.1.0
-google-auth-httplib2==0.1.1
+google-api-python-client==2.202.0
+google-auth-oauthlib==1.5.0
+google-auth-httplib2==0.4.4
 
 # Image Processing (for system tray icon)
-pillow==12.0.0
+pillow==13.0.0
 
 # System Tray Support (cross-platform, but we use Windows-specific features)
 pystray==0.19.5
 
 # HTTP Requests (for connectivity checks)
-requests==2.31.0
+requests==2.34.2
 
-# Windows-specific (for file permissions, shutdown handling, notifications, startup integration)
+# Windows-specific (for file permissions, shutdown ordering, notifications, startup integration)
 # These are Windows-only packages that may fail on other platforms
 # If you're on Linux/Mac, you can comment these out (but some features won't work)
-pywin32==311
-win11toast==0.35  # Windows 10/11 toast notifications (actively maintained)
+pywin32==312
+win11toast==0.36.3  # Windows 10/11 toast notifications (actively maintained)
 winshell==0.6  # Windows startup folder integration
 
 # =============================================================================
 # Version Notes
 # =============================================================================
-# google-api-python-client 2.108.0:
-#   - Stable version with YouTube Data API v3 support
-#   - Handles video uploads and playlist management
+# google-api-python-client 2.202.0:
+#   - YouTube Data API v3 uploads and playlist management
+#   - Pinned compatibility boundary for durable resumable-session restoration
+#   - Run resumable/upload-executor tests before changing this version, and
+#     diff googleapiclient.http.HttpRequest against the previous pin
+#   - 2026-11-27: upgraded from 2.108.0; HttpRequest is unchanged between the
+#     two versions (only MediaUpload JSON deserialization was hardened)
 #
-# google-auth-oauthlib 1.1.0:
+# google-auth-oauthlib 1.5.0:
 #   - OAuth 2.0 flow for desktop applications
 #   - Browser-based authorization
 #
-# google-auth-httplib2 0.1.1:
+# google-auth-httplib2 0.4.4:
 #   - HTTP transport adapter for Google API client
 #
-# pillow 12.0.0:
+# pillow 13.0.0:
 #   - Image library for creating tray icon
-#   - Pure Python, no external dependencies on Windows
+#   - Includes native components; Windows wheels avoid a local source build
+#   - Requires Python 3.11+
 #
 # pystray 0.19.5:
 #   - System tray icon support
 #   - Cross-platform, but we use Windows-specific features
 #
-# requests 2.31.0:
+# requests 2.34.2:
 #   - HTTP library for connectivity checks
 #   - More reliable than urllib for our use case
 #
-# pywin32 311:
-#   - Windows-specific APIs (file permissions, shutdown handling)
-#   - CRITICAL for security features (token file permissions)
+# pywin32 312:
+#   - Windows-specific APIs (file permissions, shutdown ordering)
+#   - Enables best-effort token ACL hardening; failures are logged
 #
-# win11toast 0.35:
+# win11toast 0.36.3:
 #   - Windows 10/11 toast notifications (actively maintained fork)
 #   - Fixes WPARAM errors from unmaintained win10toast
 #   - Used for upload success/failure notifications
@@ -73,17 +77,19 @@ winshell==0.6  # Windows startup folder integration
 # =============================================================================
 # Compatibility
 # =============================================================================
-# Python Version: 3.9+
-# Operating System: Windows (primary), Linux/Mac (limited functionality)
+# Python Version: 3.11+ required by Pillow 13.0.0; setup verified on Python 3.11
+# and the test suite on 3.11 and 3.13
+# Operating System: Windows 10/11 for the documented pinned installation
+# Some modules degrade on Linux/macOS, but installation there is not verified
 #
 # Windows-only features:
-# - System tray icon
+# - Startup folder integration and Windows toast notifications
 # - File permission locking (token.pickle security)
-# - Shutdown handling
+# - Relative process shutdown ordering (no session-end cleanup handler)
 #
 # Cross-platform features:
 # - All core upload/authentication logic
-# - File operations (MD5, copy, move)
+# - File operations (SHA-256/MD5, verified staging, atomic archival)
 # - State management
 #
 # =============================================================================
@@ -94,8 +100,10 @@ winshell==0.6  # Windows startup folder integration
 # - requests (handles HTTP connectivity)
 # - pillow (handles image processing, potential vulnerabilities)
 #
-# To update all packages:
-#   pip install --upgrade -r requirements.txt
+# Reinstalling with --upgrade -r requirements.txt still honors these exact pins;
+# it does not select newer versions for pinned packages. Review and edit pins
+# deliberately, then install and run the relevant/full tests. In particular,
+# preserve the resumable-client compatibility gate described above.
 #
 # To check for outdated packages:
 #   pip list --outdated

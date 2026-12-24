@@ -18,6 +18,9 @@ def _install_googleapiclient_stubs():
         def __init__(self, *args, **kwargs):
             self._fd = types.SimpleNamespace(close=lambda: None)
 
+        def stream(self):
+            return self._fd
+
     http_module.MediaFileUpload = StubMediaFileUpload
     errors_module.HttpError = StubHttpError
     googleapiclient_module.http = http_module

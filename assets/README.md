@@ -2,7 +2,7 @@
 
 This folder contains application icons and images.
 
-## Required Icon File
+## Optional Custom Icon
 
 **File**: `icon.png`
 
@@ -17,7 +17,9 @@ This folder contains application icons and images.
 The icon is used for:
 1. **Window icon** - Shows in taskbar and title bar
 2. **System tray icon** - Shows in notification area
-3. **Future .exe icon** - When packaged as executable
+
+Executable packaging is not implemented here; replacing the PNG affects the
+running window and tray only.
 
 ## How to Add Your Icon
 
@@ -26,4 +28,5 @@ The icon is used for:
 3. Place it in this `assets/` folder
 4. Restart the application
 
-If `icon.png` is not found, the app will use default icons.
+If `icon.png` is not found, the window uses the platform default and the tray
+uses a fallback colored square.
